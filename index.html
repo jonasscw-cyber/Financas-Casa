@@ -1075,7 +1075,7 @@ function saveLocal(){ localStorage.setItem(LS_ENTRIES,JSON.stringify(state.entri
 
 // ===== Backup automático local (sobrevive a falhas da nuvem) =====
 const LS_BACKUP='fin_backup_v1';
-function fazerBackupLocal(){
+function fazerBackupLocal(forcar){
   try{
     // só faz backup se houver dados que valham a pena (evita salvar vazio por cima de bom)
     const naoFixas=state.entries.filter(e=>!(e.type==='income'&&e.catKey==='rendafixa'));
@@ -1085,7 +1085,7 @@ function fazerBackupLocal(){
     try{ anterior=JSON.parse(localStorage.getItem(LS_BACKUP)||'null'); }catch(e){}
     if(anterior && Array.isArray(anterior.entries)){
       const antNaoFixas=anterior.entries.filter(e=>!(e.type==='income'&&e.catKey==='rendafixa')).length;
-      if(naoFixas.length===0 && antNaoFixas>0) return; // não sobrescreve backup bom com vazio
+      if(!forcar && naoFixas.length===0 && antNaoFixas>0) return; // não sobrescreve backup bom com vazio
     }
     localStorage.setItem(LS_BACKUP, JSON.stringify(atual));
   }catch(e){}
@@ -1110,7 +1110,7 @@ async function syncToBin(){
   setSync('sync','sincronizando…');
   try{ const res=await fetch(`https://api.jsonbin.io/v3/b/${cfg.bin}`,{method:'PUT',
       headers:{'Content-Type':'application/json','X-Master-Key':cfg.key},
-      body:JSON.stringify({entries:state.entries,budgets:cfg.budgets,rendaFixa:cfg.rendaFixa,meta:cfg.meta,cats:cfg.cats,invest:cfg.invest})});
+      body:JSON.stringify({entries:state.entries,budgets:cfg.budgets,rendaFixa:cfg.rendaFixa,meta:cfg.meta,cats:cfg.cats,invest:cfg.invest,resetAt:cfg.resetAt||null})});
     if(!res.ok) throw new Error(); setSync('on','na nuvem');
   }catch(e){ setSync('err','erro sync'); }
 }
@@ -1138,7 +1138,11 @@ async function loadFromBin(){
       nuvemCarregada=true;
 
       // Se o backup local tem dados que a nuvem não tem, avisa e oferece restaurar
-      if(backupNaoFixas>0 && nuvemNaoFixas < backupNaoFixas){
+      // Limpeza intencional feita na nuvem (resetAt): o backup antigo deixa de valer
+      const resetAt=data.record.resetAt||null; cfg.resetAt=resetAt;
+      const backupAntigo = resetAt && backup && (!backup.quando || backup.quando < resetAt);
+      if(backupAntigo){ fazerBackupLocal(true); }
+      else if(backupNaoFixas>0 && nuvemNaoFixas < backupNaoFixas){
         setTimeout(()=>{
           if(confirm('A nuvem tem menos lançamentos ('+nuvemNaoFixas+') que o backup no seu iPhone ('+backupNaoFixas+'). Deseja restaurar o backup do iPhone e enviá-lo para a nuvem?')){
             restaurarBackup(true);
