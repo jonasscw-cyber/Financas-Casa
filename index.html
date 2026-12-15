@@ -90,6 +90,28 @@
   .item-val{font-size:16px;font-weight:700;flex-shrink:0}
   .item-val.exp{color:var(--txt)}
   .item-val.inc{color:var(--green)}
+  .item-val.inv{color:#06d6a0}
+  .meta-hero{background:linear-gradient(135deg,#0f3d33,#1a1d24);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px}
+  .mh-lbl{font-size:13px;color:var(--txt2)}
+  .mh-val{font-size:30px;font-weight:800;color:#06d6a0;margin:2px 0}
+  .mh-sub{font-size:13px;color:var(--txt2)}
+  .mbar{height:12px;background:var(--bg);border-radius:8px;overflow:hidden;margin:12px 0 6px}
+  .mbar-fill{height:100%;background:#06d6a0;border-radius:8px;transition:width .4s}
+  .mcard{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:14px}
+  .mcard h4{font-size:14px;font-weight:600;margin-bottom:10px}
+  .mline{display:flex;justify-content:space-between;font-size:14px;padding:5px 0;border-bottom:1px solid var(--line)}
+  .mline:last-child{border-bottom:none}
+  .mline span:first-child{color:var(--txt2)}
+  .mline span:last-child{white-space:nowrap;padding-left:8px}
+  .mrow{display:flex;gap:8px;margin-top:8px}
+  .mrow input{flex:1;min-width:0;background:var(--card2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:10px;font-size:15px;outline:none}
+  .mrow input:focus{border-color:#06d6a0}
+  .mrow .btn{padding:0 14px;font-size:14px}
+  .btn-inv{background:#06d6a0;color:#0f1115}
+  .mset{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .mset label{font-size:11px;color:var(--txt3);display:block;margin-bottom:4px}
+  .mset input{width:100%;background:var(--card2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:9px;font-size:14px;outline:none}
+  .mnote{font-size:12px;color:var(--txt3);margin-top:8px;line-height:1.45}
   .item-del{background:none;border:none;color:var(--txt3);font-size:18px;cursor:pointer;padding:4px;flex-shrink:0}
   .item-del:hover{color:var(--accent)}
   .empty{text-align:center;padding:50px 20px;color:var(--txt3)}
@@ -98,7 +120,7 @@
   .tabbar{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);
     display:flex;justify-content:space-around;padding:8px 0 max(8px,env(safe-area-inset-bottom));z-index:50}
   .tabbtn{background:none;border:none;color:var(--txt3);font-size:11px;cursor:pointer;
-    display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 12px;flex:1}
+    display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px;flex:1;min-width:0}
   .tabbtn .tico{font-size:20px}
   .tabbtn.active{color:var(--accent)}
   .view{display:none}
@@ -280,6 +302,11 @@
     <div id="reportArea"></div>
   </div>
 
+  <!-- ===== ABA: META 100 MIL ===== -->
+  <div class="view" id="view-meta">
+    <div id="metaArea"></div>
+  </div>
+
   <!-- ===== ABA: FLUXO ===== -->
   <div class="view" id="view-fluxo">
     <div class="section-title">Fluxo do mês — entradas, retiradas e despesas</div>
@@ -293,6 +320,7 @@
   <button class="tabbtn" data-view="graficos" onclick="switchTab('graficos')"><span class="tico">📊</span>Gráficos</button>
   <button class="tabbtn" data-view="orcamento" onclick="switchTab('orcamento')"><span class="tico">🎯</span>Orçamento</button>
   <button class="tabbtn" data-view="relatorios" onclick="switchTab('relatorios')"><span class="tico">📋</span>Relatórios</button>
+  <button class="tabbtn" data-view="meta" onclick="switchTab('meta')"><span class="tico">📈</span>Meta</button>
 </div>
 
 <div class="modal-bg" id="configModal">
@@ -347,6 +375,7 @@
       <option value="expense">🛒 Despesa</option>
       <option value="income">💵 Receita</option>
       <option value="withdrawal">🏧 Retirada da empresa</option>
+      <option value="invest">📈 Aporte em investimento</option>
     </select>
     <label>Categoria</label>
     <select id="edCat" style="width:100%;background:var(--card2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:11px;font-size:14px;outline:none"></select>
@@ -403,10 +432,11 @@ const CATS_DEFAULT = {
   receita:   {label:'Receita',      ico:'💵', color:'#2dc653', kw:['salario','salário','recebi','pagamento','freela','freelance','bonus','bônus','pix recebido','venda','13','decimo','décimo','ganhei']},
   rendafixa: {label:'Renda fixa',   ico:'🏦', color:'#2dc653', kw:[]},
   retirada:  {label:'Retirada empresa', ico:'🏧', color:'#4cc9f0', kw:['retirei','retirada','retirar','pró-labore','pro-labore','prolabore','saquei']},
-  carteira:  {label:'Cofre', ico:'💵', color:'#2dc653', kw:[]}
+  carteira:  {label:'Cofre', ico:'💵', color:'#2dc653', kw:[]},
+  investimento:{label:'Investimento', ico:'📈', color:'#06d6a0', kw:['investi','aportei','aporte','apliquei','tesouro','cdb','lci','lca']}
 };
 // Categorias de sistema (não podem ser excluídas — usadas internamente)
-const CATS_SISTEMA = ['outros','receita','rendafixa','retirada','carteira'];
+const CATS_SISTEMA = ['outros','receita','rendafixa','retirada','carteira','investimento'];
 // Paleta e emojis padrão para categorias novas
 const PALETA = ['#e63946','#2dc653','#378add','#f9a620','#c77dff','#4cc9f0','#f72585','#ff9e00','#ff70a6','#ffbe0b','#06d6a0','#8338ec','#fb5607','#3a86ff','#ef476f'];
 const EMOJIS_PADRAO = ['🏷️','💰','🎁','⚽','🐶','✈️','🎵','🔧','📱','🎨','🌱','☕','🍺','🚿','📦'];
@@ -473,7 +503,8 @@ function wordsToNumber(text){
 }
 
 let state = { entries: [], filter: 'all', pendingPreview: null };
-let cfg = { bin:'', key:'', ai:true, budgets:{}, rendaFixa:null, meta:META_DEFAULT, cats:{} };
+const INVEST_DEFAULT = { aporte:1000, taxa:10, alvo:100000 }; // taxa = % líquida ao ano
+let cfg = { bin:'', key:'', ai:true, budgets:{}, rendaFixa:null, meta:META_DEFAULT, cats:{}, invest:null };
 const LS_ENTRIES='fin_entries_v1', LS_CFG='fin_cfg_v1';
 let donutInst=null, barInst=null;
 
@@ -504,6 +535,7 @@ function parseNatural(text){
     for(const w of c.kw){ if(low.includes(w) && w.length>catScore){ catScore=w.length; catKey=key; matchedKw=w; } }
   }
   if(/\bcarteira\b|\bna carteira\b|\bcofre\b|\bno cofre\b|coloquei.*(carteira|cofre)|guardei.*(carteira|cofre)|abasteci|em esp[ée]cie na carteira/.test(low)){ type='carteira'; catKey='carteira'; }
+  else if(catKey==='investimento' || /\binvesti\b|\baportei\b|\bapliquei\b/.test(low)){ type='invest'; catKey='investimento'; }
   else if(catKey==='retirada' || /\bretir(ei|ada|ar)\b|\bsaquei\b|pró-?labore|prolabore/.test(low)){ type='withdrawal'; catKey='retirada'; }
   else if(catKey==='receita' || /\brecebi\b|\bganhei\b|\bsalário\b|\bsalario\b/.test(low)){ type='income'; catKey='receita'; }
 
@@ -587,8 +619,8 @@ function showPreview(p){
         <div style="font-weight:600;font-size:15px">${p.desc}</div>
         <div style="font-size:12px;color:var(--txt3);margin-top:2px">${dt.toLocaleDateString('pt-BR')} ${p.viaAI?'· via IA':''}</div>
       </div>
-      <div style="font-weight:700;font-size:18px;color:${p.type==='income'?'var(--green)':(p.type==='withdrawal'?'#4cc9f0':'var(--txt)')}">
-        ${(p.type==='income'||p.type==='withdrawal')?'+':'−'} R$ ${p.val.toLocaleString('pt-BR',{minimumFractionDigits:2})}
+      <div style="font-weight:700;font-size:18px;color:${p.type==='income'?'var(--green)':(p.type==='withdrawal'?'#4cc9f0':(p.type==='invest'?'#06d6a0':'var(--txt)'))}">
+        ${(p.type==='income'||p.type==='withdrawal')?'+':(p.type==='invest'?'📈':'−')} R$ ${p.val.toLocaleString('pt-BR',{minimumFractionDigits:2})}
       </div>
     </div>
     <div class="preview-actions">
@@ -681,7 +713,7 @@ function saveWallet(){
   toast('Informe um valor.','err');
 }
 
-function renderAll(){ renderLancar(); renderCharts(); renderBudgets(); renderReportControls(); renderReport(); renderFluxo(); }
+function renderAll(){ renderLancar(); renderCharts(); renderBudgets(); renderReportControls(); renderReport(); renderFluxo(); renderMeta(); }
 
 function renderLancar(){
   const tm=monthEntries();
@@ -714,7 +746,7 @@ function renderLancar(){
         <div class="item-ico" style="background:${c.color}22;color:${c.color}" onclick="openEdit('${e.id}')">${c.ico}</div>
         <div class="item-body" onclick="openEdit('${e.id}')"><div class="item-desc">${e.desc}${e.place?`<span class="place-tag">${e.place}</span>`:''}</div>
         <div class="item-meta">${c.label}${(e.type==='expense'&&e.pag&&PAGAMENTOS[e.pag])?` · ${PAGAMENTOS[e.pag].ico} ${PAGAMENTOS[e.pag].label}`:''}</div></div>
-        <div class="item-val ${(e.type==='income'||e.type==='withdrawal')?'inc':'exp'}" onclick="openEdit('${e.id}')">${(e.type==='income'||e.type==='withdrawal')?'+':'−'} ${fmtBRL(e.val)}</div>
+        <div class="item-val ${(e.type==='income'||e.type==='withdrawal')?'inc':(e.type==='invest'?'inv':'exp')}" onclick="openEdit('${e.id}')">${(e.type==='income'||e.type==='withdrawal')?'+':(e.type==='invest'?'📈':'−')} ${fmtBRL(e.val)}</div>
         <button class="item-del" onclick="delEntry('${e.id}')">🗑</button></div>`; }).join('')
     }</div></div>`).join('');
 }
@@ -742,6 +774,7 @@ function edTypeChanged(){
   const sel=document.getElementById('edCat');
   if(t==='income' && CATS['receita']) sel.value='receita';
   else if(t==='withdrawal' && CATS['retirada']) sel.value='retirada';
+  else if(t==='invest' && CATS['investimento']) sel.value='investimento';
   edTogglePag();
 }
 function openEdit(id){
@@ -816,7 +849,7 @@ function renderCharts(){
 function renderBudgets(){
   const tm=monthEntries().filter(e=>e.type==='expense');
   const spent={}; tm.forEach(e=>{ spent[e.catKey]=(spent[e.catKey]||0)+e.val; });
-  const cats=Object.entries(CATS).filter(([k])=>k!=='receita');
+  const cats=Object.entries(CATS).filter(([k])=>k!=='receita'&&k!=='investimento');
   document.getElementById('budgetArea').innerHTML=cats.map(([k,c])=>{
     const budget=cfg.budgets[k]||0; const used=spent[k]||0;
     const pct=budget>0?Math.min((used/budget)*100,100):0;
@@ -938,6 +971,7 @@ function switchTab(name){
   document.querySelector(`.tabbtn[data-view="${name}"]`).classList.add('active');
   if(name==='graficos') renderCharts();
   if(name==='fluxo') renderFluxo();
+  if(name==='meta') renderMeta();
 }
 
 function loadLocal(){
@@ -947,6 +981,7 @@ function loadLocal(){
   if(!cfg.rendaFixa) cfg.rendaFixa=JSON.parse(JSON.stringify(RENDA_FIXA_DEFAULT));
   if(!cfg.meta) cfg.meta=META_DEFAULT;
   if(!cfg.cats) cfg.cats={};
+  if(!cfg.invest) cfg.invest={...INVEST_DEFAULT};
   rebuildCats();
 }
 // Lança as entradas fixas do mês atual, se ainda não foram lançadas
@@ -990,7 +1025,7 @@ function fazerBackupLocal(){
   try{
     // só faz backup se houver dados que valham a pena (evita salvar vazio por cima de bom)
     const naoFixas=state.entries.filter(e=>!(e.type==='income'&&e.catKey==='rendafixa'));
-    const atual={ entries:state.entries, budgets:cfg.budgets, rendaFixa:cfg.rendaFixa, meta:cfg.meta, cats:cfg.cats, quando:new Date().toISOString() };
+    const atual={ entries:state.entries, budgets:cfg.budgets, rendaFixa:cfg.rendaFixa, meta:cfg.meta, cats:cfg.cats, invest:cfg.invest, quando:new Date().toISOString() };
     // mantém o backup anterior se o novo estiver vazio e o antigo tinha coisas
     let anterior=null;
     try{ anterior=JSON.parse(localStorage.getItem(LS_BACKUP)||'null'); }catch(e){}
@@ -1021,7 +1056,7 @@ async function syncToBin(){
   setSync('sync','sincronizando…');
   try{ const res=await fetch(`https://api.jsonbin.io/v3/b/${cfg.bin}`,{method:'PUT',
       headers:{'Content-Type':'application/json','X-Master-Key':cfg.key},
-      body:JSON.stringify({entries:state.entries,budgets:cfg.budgets,rendaFixa:cfg.rendaFixa,meta:cfg.meta,cats:cfg.cats})});
+      body:JSON.stringify({entries:state.entries,budgets:cfg.budgets,rendaFixa:cfg.rendaFixa,meta:cfg.meta,cats:cfg.cats,invest:cfg.invest})});
     if(!res.ok) throw new Error(); setSync('on','na nuvem');
   }catch(e){ setSync('err','erro sync'); }
 }
@@ -1044,6 +1079,7 @@ async function loadFromBin(){
       if(data.record.rendaFixa) cfg.rendaFixa=data.record.rendaFixa;
       if(data.record.meta) cfg.meta=data.record.meta;
       if(data.record.cats) cfg.cats=data.record.cats;
+      if(data.record.invest) cfg.invest=data.record.invest;
       rebuildCats();
       nuvemCarregada=true;
 
@@ -1189,6 +1225,145 @@ function saveConfig(){
     }
   }
   else{ nuvemCarregada=true; setSync('','local'); toast('Salvo localmente.','ok'); }
+}
+
+// ===== Meta: primeiros R$ 100 mil =====
+// Saldo investido = soma dos lançamentos do tipo 'invest' (aportes + ajustes de saldo real/rendimentos).
+function saldoInvestido(){ return state.entries.filter(e=>e.type==='invest').reduce((s,e)=>s+e.val,0); }
+function addInvest(valor, desc, ajuste){
+  state.entries.unshift({ id:Date.now()+''+Math.floor(Math.random()*1000), desc, val:valor,
+    type:'invest', catKey:'investimento', place:'', pag:'', ajuste:!!ajuste,
+    date:new Date().toISOString(), created:new Date().toISOString() });
+}
+function registrarAporte(){
+  const v=parseFloat(document.getElementById('mtAporte').value);
+  if(isNaN(v)||v<=0){ toast('Informe o valor do aporte.','err'); return; }
+  addInvest(v,'Aporte',false); save(); renderAll(); toast('📈 Aporte de '+fmtBRL(v)+' registrado','ok');
+}
+function atualizarSaldoReal(){
+  const v=parseFloat(document.getElementById('mtSaldo').value);
+  if(isNaN(v)||v<0){ toast('Informe o saldo atual dos investimentos.','err'); return; }
+  const dif=v-saldoInvestido();
+  if(Math.abs(dif)<0.005){ toast('Saldo já confere.','ok'); return; }
+  const primeiro=!state.entries.some(e=>e.type==='invest');
+  addInvest(dif, primeiro?'Saldo inicial':(dif>0?'Rendimento / ajuste (+)':'Ajuste de saldo (−)'), true);
+  save(); renderAll(); toast('Saldo investido: '+fmtBRL(v),'ok');
+}
+function salvarMetaCfg(){
+  const a=parseFloat(document.getElementById('mtCfgAporte').value);
+  const t=parseFloat(document.getElementById('mtCfgTaxa').value);
+  const al=parseFloat(document.getElementById('mtCfgAlvo').value);
+  cfg.invest={ aporte:a>0?a:INVEST_DEFAULT.aporte, taxa:t>=0?t:INVEST_DEFAULT.taxa, alvo:al>0?al:INVEST_DEFAULT.alvo };
+  save(); renderMeta(); toast('Parâmetros da meta salvos','ok');
+}
+// Custo de vida real: média das despesas dos últimos 3 meses fechados que têm lançamentos
+function custoVidaReal(){
+  const now=new Date(); const meses=[];
+  for(let i=1;i<=3;i++){
+    const ref=new Date(now.getFullYear(),now.getMonth()-i,1);
+    const tot=monthEntries(ref).filter(e=>e.type==='expense').reduce((s,e)=>s+e.val,0);
+    if(tot>0) meses.push(tot);
+  }
+  if(meses.length) return { media:meses.reduce((s,v)=>s+v,0)/meses.length, n:meses.length, parcial:false };
+  // sem meses fechados ainda: usa o mês atual como estimativa
+  const atual=monthEntries().filter(e=>e.type==='expense').reduce((s,e)=>s+e.val,0);
+  return { media:atual, n:0, parcial:true };
+}
+function mesesAteAlvo(saldo, aporte, rMes, alvo){
+  if(saldo>=alvo) return 0;
+  if(rMes<=0) return aporte>0?Math.ceil((alvo-saldo)/aporte):Infinity;
+  const num=alvo*rMes+aporte, den=saldo*rMes+aporte;
+  if(den<=0) return Infinity;
+  return Math.ceil(Math.log(num/den)/Math.log(1+rMes));
+}
+function mesAno(d){ const s=d.toLocaleDateString('pt-BR',{month:'short',year:'numeric'}).replace('.',''); return s.charAt(0).toUpperCase()+s.slice(1); }
+function renderMeta(){
+  const area=document.getElementById('metaArea'); if(!area) return;
+  const iv=cfg.invest||INVEST_DEFAULT;
+  const saldo=saldoInvestido();
+  const alvo=iv.alvo, aporte=iv.aporte;
+  const rMes=Math.pow(1+iv.taxa/100,1/12)-1;
+  const pct=Math.max(0,Math.min(saldo/alvo*100,100));
+  const n=mesesAteAlvo(saldo,aporte,rMes,alvo);
+  const now=new Date();
+  const dataAlvo=isFinite(n)?new Date(now.getFullYear(),now.getMonth()+n,1):null;
+  const prazoTxt=n===0?'Meta atingida! 🎉':(isFinite(n)?`${n} meses (~${(n/12).toFixed(1).replace('.',',')} anos) · ${mesAno(dataAlvo)}`:'—');
+
+  // marcos
+  const marcos=[0.25,0.5,0.75,1].map(f=>{ const v=alvo*f; const m=mesesAteAlvo(saldo,aporte,rMes,v);
+    const txt=m===0?'✅ atingido':(isFinite(m)?mesAno(new Date(now.getFullYear(),now.getMonth()+m,1)):'—');
+    return `<div class="mline"><span>${fmtBRL(v)}</span><span>${txt}</span></div>`; }).join('');
+
+  // ritmo do mês
+  const aportesMes=monthEntries().filter(e=>e.type==='invest'&&!e.ajuste).reduce((s,e)=>s+e.val,0);
+  const pctMes=Math.min(aportesMes/aporte*100,100);
+
+  // custo de vida e reserva
+  const cv=custoVidaReal(); const reserva=cv.media*6;
+  const pctRes=reserva>0?Math.min(saldo/reserva*100,100):0;
+  const cvTxt=cv.media>0?fmtBRL(cv.media):'—';
+  const cvBase=cv.parcial?'estimativa pelo mês atual (ainda sem meses fechados)':`média dos últimos ${cv.n} ${cv.n===1?'mês fechado':'meses fechados'}`;
+  const refCfg=cfg.meta?`<div class="mline"><span>Referência nas configurações</span><span>${fmtBRL(cfg.meta)}</span></div>`:'';
+
+  // histórico
+  const hist=state.entries.filter(e=>e.type==='invest').sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,8);
+  const histHtml=hist.length?hist.map(e=>`<div class="mline"><span>${new Date(e.date).toLocaleDateString('pt-BR')} · ${e.desc}</span><span style="color:${e.val<0?'var(--accent)':'#06d6a0'}">${e.val<0?'−':'+'} ${fmtBRL(Math.abs(e.val))}</span></div>`).join('')
+    :'<div class="mnote">Nenhum aporte ainda. Comece informando o saldo que você já tem em "Atualizar saldo real".</div>';
+
+  area.innerHTML=`
+    <div class="meta-hero">
+      <div class="mh-lbl">💎 Rumo aos ${fmtBRL(alvo)}</div>
+      <div class="mh-val">${fmtBRL(saldo)}</div>
+      <div class="mbar"><div class="mbar-fill" style="width:${pct}%"></div></div>
+      <div class="mh-sub">${pct.toFixed(1).replace('.',',')}% · faltam ${fmtBRL(Math.max(alvo-saldo,0))}</div>
+      <div class="mh-sub" style="margin-top:6px">⏱️ Previsão: <b style="color:var(--txt)">${prazoTxt}</b></div>
+    </div>
+
+    <div class="mcard">
+      <h4>➕ Registrar aporte</h4>
+      <div class="mrow"><input id="mtAporte" type="number" step="0.01" inputmode="decimal" placeholder="${aporte}"><button class="btn btn-inv" onclick="registrarAporte()">Aportar</button></div>
+      <div class="mnote">Também dá pra lançar na aba Lançar: "aportei 1000" ou "investi 1000 tesouro".</div>
+      <h4 style="margin-top:14px">🎯 Atualizar saldo real</h4>
+      <div class="mrow"><input id="mtSaldo" type="number" step="0.01" inputmode="decimal" placeholder="saldo total hoje"><button class="btn btn-ghost" onclick="atualizarSaldoReal()">Atualizar</button></div>
+      <div class="mnote">Informe o total que aparece no banco/corretora. A diferença entra como rendimento — assim a previsão fica sempre real.</div>
+    </div>
+
+    <div class="mcard">
+      <h4>📅 Aporte deste mês</h4>
+      <div class="mbar"><div class="mbar-fill" style="width:${pctMes}%;background:${aportesMes>=aporte?'#06d6a0':'var(--amber)'}"></div></div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--txt2)"><span>Aportado: <b style="color:var(--txt)">${fmtBRL(aportesMes)}</b></span><span>meta ${fmtBRL(aporte)}</span></div>
+    </div>
+
+    <div class="mcard">
+      <h4>🏠 Custo de vida e reserva de emergência</h4>
+      <div class="mline"><span>Custo de vida real</span><span><b>${cvTxt}</b></span></div>
+      ${refCfg}
+      <div class="mline"><span>Reserva ideal (6 meses)</span><span>${reserva>0?fmtBRL(reserva):'—'}</span></div>
+      ${reserva>0?`<div class="mbar"><div class="mbar-fill" style="width:${pctRes}%;background:${pctRes>=100?'#06d6a0':'#4cc9f0'}"></div></div>
+      <div class="mnote">${pctRes>=100?'✅ Reserva formada. Os próximos aportes podem ir para prazos maiores (CDB/LCI/LCA, Tesouro IPCA+).':`Reserva ${pctRes.toFixed(0)}% formada. Prioridade: completar a reserva em aplicação com liquidez diária (Tesouro Selic ou CDB ≥100% CDI).`}</div>`:''}
+      <div class="mnote">Custo de vida: ${cvBase}.</div>
+    </div>
+
+    <div class="mcard">
+      <h4>🏁 Marcos previstos</h4>
+      ${marcos}
+    </div>
+
+    <div class="mcard">
+      <h4>⚙️ Parâmetros</h4>
+      <div class="mset">
+        <div><label>Aporte/mês (R$)</label><input id="mtCfgAporte" type="number" value="${aporte}"></div>
+        <div><label>Rentab. líq. % a.a.</label><input id="mtCfgTaxa" type="number" step="0.1" value="${iv.taxa}"></div>
+        <div><label>Meta (R$)</label><input id="mtCfgAlvo" type="number" value="${alvo}"></div>
+      </div>
+      <div class="mrow"><button class="btn btn-ghost" style="flex:1;padding:10px" onclick="salvarMetaCfg()">Salvar parâmetros</button></div>
+      <div class="mnote">10% a.a. líquido ≈ CDI atual descontado o IR. Ajuste se a Selic mudar.</div>
+    </div>
+
+    <div class="mcard">
+      <h4>🧾 Histórico</h4>
+      ${histHtml}
+    </div>`;
 }
 
 let toastTimer;
