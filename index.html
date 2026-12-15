@@ -91,6 +91,12 @@
   .item-val.exp{color:var(--txt)}
   .item-val.inc{color:var(--green)}
   .item-val.inv{color:#06d6a0}
+  .period{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+  .period select,.period input{background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:9px 12px;font-size:14px;outline:none}
+  .period select{flex:1;min-width:170px}
+  .period .range{display:none;gap:6px;align-items:center;width:100%;color:var(--txt3);font-size:13px}
+  .period .range.show{display:flex}
+  .period .range input{flex:1;min-width:0}
   .meta-hero{background:linear-gradient(135deg,#0f3d33,#1a1d24);border:1px solid var(--line);border-radius:var(--radius);padding:18px;margin-bottom:14px}
   .mh-lbl{font-size:13px;color:var(--txt2)}
   .mh-val{font-size:30px;font-weight:800;color:#06d6a0;margin:2px 0}
@@ -264,9 +270,15 @@
       <div class="wallet-val" id="walletVal">R$ 0,00</div>
     </div>
 
+    <div class="period">
+      <select id="perSel" onchange="setPeriod(this.value)"></select>
+      <div class="range" id="perRange">
+        <input type="date" id="perFrom" onchange="setRange()"><span>até</span><input type="date" id="perTo" onchange="setRange()">
+      </div>
+    </div>
     <div class="cards">
-      <div class="stat"><div class="stat-label">Gastos do mês</div><div class="stat-val red" id="totalExp">R$ 0</div></div>
-      <div class="stat"><div class="stat-label">Receitas do mês</div><div class="stat-val green" id="totalInc">R$ 0</div></div>
+      <div class="stat"><div class="stat-label" id="lblExp">Gastos do mês</div><div class="stat-val red" id="totalExp">R$ 0</div></div>
+      <div class="stat"><div class="stat-label" id="lblInc">Receitas do mês</div><div class="stat-val green" id="totalInc">R$ 0</div></div>
       <div class="stat"><div class="stat-label">Saldo</div><div class="stat-val" id="balance">R$ 0</div></div>
     </div>
 
@@ -502,7 +514,45 @@ function wordsToNumber(text){
   return total>0 ? total : null;
 }
 
-let state = { entries: [], filter: 'all', pendingPreview: null };
+let state = { entries: [], filter: 'all', pendingPreview: null, period: 'cur', from: '', to: '' };
+// ===== Período da tela Lançar =====
+function ymOf(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); }
+function ymLabel(ym){ const [y,m]=ym.split('-'); const s=new Date(+y,+m-1,1).toLocaleDateString('pt-BR',{month:'long',year:'numeric'}); return s.charAt(0).toUpperCase()+s.slice(1); }
+function periodEntries(){
+  const p=state.period, now=new Date();
+  if(p==='all') return state.entries;
+  if(p==='range'){
+    const f=state.from?new Date(state.from+'T00:00:00'):null, t=state.to?new Date(state.to+'T23:59:59'):null;
+    return state.entries.filter(e=>{ const d=new Date(e.date); return (!f||d>=f)&&(!t||d<=t); });
+  }
+  let ym=p;
+  if(p==='cur') ym=ymOf(now);
+  else if(p==='prev') ym=ymOf(new Date(now.getFullYear(),now.getMonth()-1,1));
+  return state.entries.filter(e=>ymOf(new Date(e.date))===ym);
+}
+function periodLabel(){
+  const p=state.period;
+  if(p==='cur') return 'do mês'; if(p==='prev') return 'do mês anterior';
+  if(p==='all') return 'total'; if(p==='range') return 'no período';
+  return 'em '+ymLabel(p).split(' ')[0].toLowerCase();
+}
+function renderPeriodSel(){
+  const sel=document.getElementById('perSel'); if(!sel) return;
+  const now=new Date(), cur=ymOf(now), prev=ymOf(new Date(now.getFullYear(),now.getMonth()-1,1));
+  const months=[...new Set(state.entries.map(e=>ymOf(new Date(e.date))))].filter(m=>m!==cur&&m!==prev&&m<cur).sort().reverse();
+  sel.innerHTML=`<option value="cur">📅 Este mês · ${ymLabel(cur)}</option><option value="prev">⏮️ Mês anterior · ${ymLabel(prev)}</option>`+
+    months.map(m=>`<option value="${m}">${ymLabel(m)}</option>`).join('')+
+    `<option value="range">🔎 Escolher período…</option><option value="all">Todos os lançamentos</option>`;
+  sel.value=state.period;
+  document.getElementById('perRange').classList.toggle('show',state.period==='range');
+}
+function setPeriod(v){
+  state.period=v; state.filter='all';
+  if(v==='range'&&!state.from){ const n=new Date(); state.from=ymOf(n)+'-01'; state.to=n.toISOString().slice(0,10);
+    document.getElementById('perFrom').value=state.from; document.getElementById('perTo').value=state.to; }
+  renderLancar();
+}
+function setRange(){ state.from=document.getElementById('perFrom').value; state.to=document.getElementById('perTo').value; renderLancar(); }
 const INVEST_DEFAULT = { aporte:1000, taxa:10, alvo:100000 }; // taxa = % líquida ao ano
 let cfg = { bin:'', key:'', ai:true, budgets:{}, rendaFixa:null, meta:META_DEFAULT, cats:{}, invest:null };
 const LS_ENTRIES='fin_entries_v1', LS_CFG='fin_cfg_v1';
@@ -716,7 +766,11 @@ function saveWallet(){
 function renderAll(){ renderLancar(); renderCharts(); renderBudgets(); renderReportControls(); renderReport(); renderFluxo(); renderMeta(); }
 
 function renderLancar(){
-  const tm=monthEntries();
+  renderPeriodSel();
+  const tm=periodEntries();
+  const pl=periodLabel();
+  document.getElementById('lblExp').textContent='Gastos '+pl;
+  document.getElementById('lblInc').textContent='Receitas '+pl;
   const exp=tm.filter(e=>e.type==='expense').reduce((s,e)=>s+e.val,0);
   const inc=tm.filter(e=>e.type==='income'||e.type==='withdrawal').reduce((s,e)=>s+e.val,0);
   document.getElementById('totalExp').textContent=fmtBRL(exp);
@@ -729,15 +783,15 @@ function renderLancar(){
   const wv=document.getElementById('walletVal');
   if(wv){ wv.textContent=fmtBRL(sc); wv.className='wallet-val'+(sc<0?' neg':''); }
 
-  const used=[...new Set(state.entries.map(e=>e.catKey))];
+  const used=[...new Set(tm.map(e=>e.catKey))];
   document.getElementById('filters').innerHTML=
     `<div class="chip ${state.filter==='all'?'active':''}" onclick="setFilter('all')">Tudo</div>`+
     used.map(k=>`<div class="chip ${state.filter===k?'active':''}" onclick="setFilter('${k}')">${catOf(k).ico} ${catOf(k).label}</div>`).join('');
 
-  let items=state.entries;
+  let items=[...tm].sort((a,b)=>new Date(b.date)-new Date(a.date));
   if(state.filter!=='all') items=items.filter(e=>e.catKey===state.filter);
   const area=document.getElementById('listArea');
-  if(items.length===0){ area.innerHTML=`<div class="empty"><div class="empty-ico">📭</div>Nenhum lançamento ainda.<br>Digite algo como "mercado angeloni 250".</div>`; return; }
+  if(items.length===0){ area.innerHTML=`<div class="empty"><div class="empty-ico">📭</div>Nenhum lançamento neste período.<br>Digite algo como "mercado angeloni 250".</div>`; return; }
   const groups={};
   items.forEach(e=>{ const k=new Date(e.date).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}); (groups[k]=groups[k]||[]).push(e); });
   area.innerHTML='<div class="section-title">Lançamentos</div>'+
