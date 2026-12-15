@@ -800,7 +800,7 @@ function renderLancar(){
         <div class="item-ico" style="background:${c.color}22;color:${c.color}" onclick="openEdit('${e.id}')">${c.ico}</div>
         <div class="item-body" onclick="openEdit('${e.id}')"><div class="item-desc">${e.desc}${e.place?`<span class="place-tag">${e.place}</span>`:''}</div>
         <div class="item-meta">${c.label}${(e.type==='expense'&&e.pag&&PAGAMENTOS[e.pag])?` · ${PAGAMENTOS[e.pag].ico} ${PAGAMENTOS[e.pag].label}`:''}</div></div>
-        <div class="item-val ${(e.type==='income'||e.type==='withdrawal')?'inc':(e.type==='invest'?'inv':'exp')}" onclick="openEdit('${e.id}')">${(e.type==='income'||e.type==='withdrawal')?'+':(e.type==='invest'?'📈':'−')} ${fmtBRL(e.val)}</div>
+        <div class="item-val ${(e.type==='income'||e.type==='withdrawal')?'inc':(e.type==='invest'?'inv':'exp')}" onclick="openEdit('${e.id}')">${(e.type==='income'||e.type==='withdrawal')?'+':(e.type==='invest'?'📈':(e.type==='carteira'?'🏦':'−'))} ${fmtBRL(e.val)}</div>
         <button class="item-del" onclick="delEntry('${e.id}')">🗑</button></div>`; }).join('')
     }</div></div>`).join('');
 }
