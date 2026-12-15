@@ -91,6 +91,17 @@
   .item-val.exp{color:var(--txt)}
   .item-val.inc{color:var(--green)}
   .item-val.inv{color:#06d6a0}
+  .veic-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+  .veic-card h3{font-size:15px;margin-bottom:10px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+  .veic-card h3 small{font-size:12px;color:var(--txt3);font-weight:400}
+  .veic-row{display:flex;justify-content:space-between;font-size:14px;padding:4px 0;color:var(--txt2)}
+  .veic-row b{color:var(--txt)}
+  .veic-tot{display:flex;justify-content:space-between;font-weight:700;font-size:16px;padding:8px 0 4px;border-top:1px solid var(--line);margin-top:6px}
+  .veic-hist{display:flex;gap:6px;align-items:flex-end;height:70px;margin-top:10px}
+  .veic-hist .vb{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--txt3)}
+  .veic-hist .vb div{width:100%;background:#378add;border-radius:4px 4px 0 0;min-height:2px}
+  .veic-pct{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:var(--txt2)}
+  .veic-pct input{width:70px;background:var(--card2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:7px;font-size:14px}
   .period{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
   .period select,.period input{background:var(--card);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:9px 12px;font-size:14px;outline:none}
   .period select{flex:1;min-width:170px}
@@ -287,6 +298,7 @@
   </div>
 
   <div class="view" id="view-graficos">
+    <div id="veicArea"></div>
     <div class="chart-card">
       <h3>🍩 Gastos por categoria — mês atual</h3>
       <div class="chart-wrap"><canvas id="donutChart"></canvas></div>
@@ -308,6 +320,7 @@
     <div class="report-controls">
       <select id="repCat" onchange="renderReport()"><option value="all">Todas categorias</option></select>
       <select id="repPlace" onchange="renderReport()"><option value="all">Todos locais</option></select>
+      <select id="repVeic" onchange="renderReport()"><option value="all">Todos veículos</option></select>
       <select id="repMonth" onchange="renderReport()"></select>
     </div>
     <div class="report-total"><span class="lbl">Total filtrado</span><span class="val" id="repTotal">R$ 0</span></div>
@@ -393,6 +406,10 @@
     <select id="edCat" style="width:100%;background:var(--card2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:11px;font-size:14px;outline:none"></select>
     <label>Estabelecimento</label>
     <input id="edPlace" placeholder="opcional">
+    <label>Veículo</label>
+    <select id="edVeic" style="width:100%;background:var(--card2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:11px;font-size:14px;outline:none"></select>
+    <label>Tipo de gasto do veículo</label>
+    <select id="edVtipo" style="width:100%;background:var(--card2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:11px;font-size:14px;outline:none"></select>
     <label id="edPagLabel">Forma de pagamento</label>
     <select id="edPag" style="width:100%;background:var(--card2);border:1px solid var(--line);border-radius:8px;color:var(--txt);padding:11px;font-size:14px;outline:none"></select>
     <label>Data</label>
@@ -485,7 +502,7 @@ const PAGAMENTOS = {
   pix:      {label:'PIX',            ico:'📲', kw:['pix']}
 };
 const PAG_DEFAULT='dinheiro';
-const STOP = new Set(['de','da','do','no','na','em','com','pra','para','r$','reais','hoje','ontem','anteontem','dia','e','o','a','um','uma','gastei','paguei','comprei','foi']);
+const STOP = new Set(['de','da','do','no','na','em','com','pra','para','r$','reais','hoje','ontem','anteontem','dia','e','o','a','um','uma','gastei','paguei','comprei','foi','abasteci','abastecer','troquei','fiz','lavei','crédito','credito','débito','debito','pix','dinheiro','cartão','cartao','espécie','especie']);
 
 // converte números por extenso em dígitos (cem -> 100, cento e cinquenta -> 150)
 const NUMW = {
@@ -554,6 +571,59 @@ function setPeriod(v){
 }
 function setRange(){ state.from=document.getElementById('perFrom').value; state.to=document.getElementById('perTo').value; renderLancar(); }
 const INVEST_DEFAULT = { aporte:1000, taxa:10, alvo:100000 }; // taxa = % líquida ao ano
+// ===== Veículos =====
+const VEIC_DEFAULT = [
+  {key:'fox', nome:'Fox', ico:'🚙', kw:['fox'], pct:0},
+  {key:'asx', nome:'Mitsubishi ASX', ico:'🚘', kw:['asx','mitsubishi'], pct:0}
+];
+const VTIPOS = {
+  combustivel:{label:'Combustível', ico:'⛽', kw:['abasteci','abastecer','gasolina','etanol','alcool','álcool','diesel','combustivel','combustível','posto','gnv']},
+  manutencao: {label:'Manutenção',  ico:'🔧', kw:['oficina','mecanico','mecânico','revisão','revisao','oleo','óleo','pneu','alinhamento','balanceamento','freio','bateria','peça','peca','troca','conserto','funilaria','suspensão','suspensao','filtro']},
+  impostos:   {label:'Impostos/Taxas', ico:'🧾', kw:['ipva','licenciamento','emplacamento','detran','vistoria']},
+  seguro:     {label:'Seguro',      ico:'🛡️', kw:['seguro']},
+  multas:     {label:'Multas',      ico:'🚨', kw:['multa']},
+  outros:     {label:'Outros',      ico:'🧽', kw:['lavagem','lava car','lavacar','lava-car','estacionamento','pedagio','pedágio','zona azul','acessório','acessorio']}
+};
+function veics(){ return (cfg&&cfg.veiculos&&cfg.veiculos.length)?cfg.veiculos:VEIC_DEFAULT; }
+function veicOf(k){ return veics().find(v=>v.key===k)||null; }
+function detectVeic(low){
+  let veic='', vtipo='', best=0;
+  for(const v of veics()) for(const w of v.kw) if(new RegExp('\\b'+w+'\\b').test(low)) veic=v.key;
+  for(const [k,t] of Object.entries(VTIPOS)) for(const w of t.kw) if(low.includes(w)&&w.length>best){ best=w.length; vtipo=k; }
+  if(veic&&!vtipo) vtipo='outros';
+  return {veic, vtipo};
+}
+function veicOptions(sel){ return '<option value="">— nenhum —</option>'+veics().map(v=>`<option value="${v.key}" ${v.key===sel?'selected':''}>${v.ico} ${v.nome}</option>`).join(''); }
+function vtipoOptions(sel){ return '<option value="">—</option>'+Object.entries(VTIPOS).map(([k,t])=>`<option value="${k}" ${k===sel?'selected':''}>${t.ico} ${t.label}</option>`).join(''); }
+function salvarPctVeic(){
+  const lista=veics().map(v=>{ const el=document.getElementById('vpct-'+v.key); const p=el?Math.min(Math.max(parseFloat(el.value)||0,0),100):v.pct; return {...v,pct:p}; });
+  cfg.veiculos=lista; save(); renderVeiculos(); toast('Uso pela academia salvo','ok');
+}
+function renderVeiculos(){
+  const area=document.getElementById('veicArea'); if(!area) return;
+  const now=new Date(); const ymNow=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
+  const mesNome=now.toLocaleDateString('pt-BR',{month:'long'});
+  area.innerHTML=veics().map(v=>{
+    const doVeic=state.entries.filter(e=>e.type==='expense'&&e.veiculo===v.key);
+    const mes=doVeic.filter(e=>{ const d=new Date(e.date); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')===ymNow; });
+    const porTipo={}; mes.forEach(e=>{ const t=e.vtipo||'outros'; porTipo[t]=(porTipo[t]||0)+e.val; });
+    const tot=mes.reduce((s,e)=>s+e.val,0);
+    const linhas=Object.entries(VTIPOS).filter(([k])=>porTipo[k]).map(([k,t])=>`<div class="veic-row"><span>${t.ico} ${t.label}</span><b>${fmtBRL(porTipo[k])}</b></div>`).join('')
+      ||'<div class="veic-row"><span>Nenhum gasto lançado neste mês.</span></div>';
+    // últimos 6 meses
+    const meses=[]; for(let i=5;i>=0;i--){ const d=new Date(now.getFullYear(),now.getMonth()-i,1); meses.push(d); }
+    const vals=meses.map(d=>doVeic.filter(e=>{ const x=new Date(e.date); return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth(); }).reduce((s,e)=>s+e.val,0));
+    const mx=Math.max(...vals,1);
+    const hist=`<div class="veic-hist">${meses.map((d,i)=>`<div class="vb"><span>${vals[i]?Math.round(vals[i]):''}</span><div style="height:${Math.round(vals[i]/mx*48)}px"></div>${d.toLocaleDateString('pt-BR',{month:'short'}).replace('.','')}</div>`).join('')}</div>`;
+    const empresa=tot*(v.pct||0)/100;
+    const split=(v.pct||0)>0?`<div class="veic-row"><span>🏋️ Parte academia (${v.pct}%)</span><b>${fmtBRL(empresa)}</b></div><div class="veic-row"><span>🏠 Parte pessoal</span><b>${fmtBRL(tot-empresa)}</b></div>`:'';
+    return `<div class="veic-card"><h3><span>${v.ico} ${v.nome}</span><small>${mesNome}</small></h3>
+      ${linhas}<div class="veic-tot"><span>Total do mês</span><span>${fmtBRL(tot)}</span></div>${split}
+      ${hist}
+      <div class="veic-pct">🏋️ Uso pela academia: <input id="vpct-${v.key}" type="number" min="0" max="100" value="${v.pct||0}">% <button class="btn btn-ghost" style="padding:7px 12px;font-size:13px" onclick="salvarPctVeic()">Salvar</button></div>
+    </div>`;
+  }).join('');
+}
 let cfg = { bin:'', key:'', ai:true, budgets:{}, rendaFixa:null, meta:META_DEFAULT, cats:{}, invest:null };
 const LS_ENTRIES='fin_entries_v1', LS_CFG='fin_cfg_v1';
 let donutInst=null, barInst=null;
@@ -584,7 +654,7 @@ function parseNatural(text){
   for(const [key,c] of Object.entries(CATS)){
     for(const w of c.kw){ if(low.includes(w) && w.length>catScore){ catScore=w.length; catKey=key; matchedKw=w; } }
   }
-  if(/\bcarteira\b|\bna carteira\b|\bcofre\b|\bno cofre\b|coloquei.*(carteira|cofre)|guardei.*(carteira|cofre)|abasteci|em esp[ée]cie na carteira/.test(low)){ type='carteira'; catKey='carteira'; }
+  if(/\bcarteira\b|\bna carteira\b|\bcofre\b|\bno cofre\b|coloquei.*(carteira|cofre)|guardei.*(carteira|cofre)|abasteci (a |o )?(carteira|cofre)|em esp[ée]cie na carteira/.test(low)){ type='carteira'; catKey='carteira'; }
   else if(catKey==='investimento' || /\binvesti\b|\baportei\b|\bapliquei\b/.test(low)){ type='invest'; catKey='investimento'; }
   else if(catKey==='retirada' || /\bretir(ei|ada|ar)\b|\bsaquei\b|pró-?labore|prolabore/.test(low)){ type='withdrawal'; catKey='retirada'; }
   else if(catKey==='receita' || /\brecebi\b|\bganhei\b|\bsalário\b|\bsalario\b/.test(low)){ type='income'; catKey='receita'; }
@@ -598,6 +668,7 @@ function parseNatural(text){
   for(let i=0;i<words.length;i++){
     const lw=lowWords[i];
     if(STOP.has(lw)||generic.has(lw)||/\d/.test(lw)||(lw in NUMW)) continue;
+    if(Object.values(VTIPOS).some(t=>t.kw.includes(lw))||veics().some(v=>v.kw.includes(lw))) continue;
     // ignora verbos de receita
     if(['recebi','ganhei','salário','salario','pagamento'].includes(lw)) continue;
     place=words[i]; break;
@@ -616,11 +687,15 @@ function parseNatural(text){
     .replace(new RegExp('\\b('+Object.keys(NUMW).join('|')+'|reais|real)\\b','gi'),'')
     .replace(/\b(dinheiro|espécie|especie|débito|debito|crédito|credito|pix|cart[ãa]o)\b/gi,'')
     .replace(/\s+e\s+/gi,' ')
-    .replace(/\s+/g,' ').trim();
+    .replace(/\s+/g,' ').trim()
+    .replace(/(\s+(no|na|do|da|de|com|em|pelo|pela|via))+$/i,'').trim();
   if(!desc) desc=CATS[catKey].label;
   desc=desc.charAt(0).toUpperCase()+desc.slice(1);
 
-  return { desc, val, type, catKey, place, pag, date:date.toISOString(), confident:catScore>0 };
+  const dv=detectVeic(low);
+  if(dv.veic && type==='expense'){ catKey='transporte'; }
+  if(dv.veic && place && veics().some(v=>v.kw.includes(place.toLowerCase()))) place='';
+  return { desc, val, type, catKey, place, pag, veiculo:dv.veic, vtipo:dv.veic?dv.vtipo:'', date:date.toISOString(), confident:catScore>0||!!dv.veic };
 }
 
 async function parseWithAI(text){
@@ -677,6 +752,10 @@ function showPreview(p){
       <select id="pvCat" onchange="state.pendingPreview.catKey=this.value">${opts}</select>
       <input id="pvPlace" placeholder="estabelecimento" value="${p.place||''}" oninput="state.pendingPreview.place=this.value" style="flex:1;min-width:120px">
     </div>
+    ${p.type==='expense'&&(p.catKey==='transporte'||p.veiculo)?`<div class="preview-actions">
+      <select onchange="state.pendingPreview.veiculo=this.value" style="flex:1">${veicOptions(p.veiculo||'')}</select>
+      <select onchange="state.pendingPreview.vtipo=this.value" style="flex:1">${vtipoOptions(p.vtipo||'')}</select>
+    </div>`:''}
     ${p.type==='expense'?`<div class="preview-actions">
       <select id="pvPag" onchange="state.pendingPreview.pag=this.value" style="flex:1">
         ${Object.entries(PAGAMENTOS).map(([k,pg])=>`<option value="${k}" ${k===(p.pag||PAG_DEFAULT)?'selected':''}>${pg.ico} ${pg.label}</option>`).join('')}
@@ -693,6 +772,7 @@ function confirmEntry(){
   const p=state.pendingPreview; if(!p) return;
   state.entries.unshift({ id:Date.now()+''+Math.floor(Math.random()*1000),
     desc:p.desc, val:p.val, type:p.type, catKey:p.catKey, place:(p.place||'').trim(),
+    veiculo:p.type==='expense'?(p.veiculo||''):'', vtipo:p.type==='expense'&&p.veiculo?(p.vtipo||'outros'):'',
     pag:p.type==='expense'?(p.pag||PAG_DEFAULT):(p.pag||''),
     date:p.date, created:new Date().toISOString() });
   document.getElementById('cmd').value=''; cancelPreview(); save(); renderAll();
@@ -763,7 +843,7 @@ function saveWallet(){
   toast('Informe um valor.','err');
 }
 
-function renderAll(){ renderLancar(); renderCharts(); renderBudgets(); renderReportControls(); renderReport(); renderFluxo(); renderMeta(); }
+function renderAll(){ renderLancar(); renderVeiculos(); renderCharts(); renderBudgets(); renderReportControls(); renderReport(); renderFluxo(); renderMeta(); }
 
 function renderLancar(){
   renderPeriodSel();
@@ -799,7 +879,7 @@ function renderLancar(){
       es.map(e=>{ const c=catOf(e.catKey); return `<div class="item">
         <div class="item-ico" style="background:${c.color}22;color:${c.color}" onclick="openEdit('${e.id}')">${c.ico}</div>
         <div class="item-body" onclick="openEdit('${e.id}')"><div class="item-desc">${e.desc}${e.place?`<span class="place-tag">${e.place}</span>`:''}</div>
-        <div class="item-meta">${c.label}${(e.type==='expense'&&e.pag&&PAGAMENTOS[e.pag])?` · ${PAGAMENTOS[e.pag].ico} ${PAGAMENTOS[e.pag].label}`:''}</div></div>
+        <div class="item-meta">${c.label}${e.veiculo&&veicOf(e.veiculo)?` · ${veicOf(e.veiculo).ico} ${veicOf(e.veiculo).nome}`:''}${(e.type==='expense'&&e.pag&&PAGAMENTOS[e.pag])?` · ${PAGAMENTOS[e.pag].ico} ${PAGAMENTOS[e.pag].label}`:''}</div></div>
         <div class="item-val ${(e.type==='income'||e.type==='withdrawal')?'inc':(e.type==='invest'?'inv':'exp')}" onclick="openEdit('${e.id}')">${(e.type==='income'||e.type==='withdrawal')?'+':(e.type==='invest'?'📈':(e.type==='carteira'?'🏦':'−'))} ${fmtBRL(e.val)}</div>
         <button class="item-del" onclick="delEntry('${e.id}')">🗑</button></div>`; }).join('')
     }</div></div>`).join('');
@@ -840,6 +920,8 @@ function openEdit(id){
   document.getElementById('edType').value=e.type||'expense';
   document.getElementById('edCat').innerHTML=edCatOptions(e.catKey);
   document.getElementById('edPlace').value=e.place||'';
+  document.getElementById('edVeic').innerHTML=veicOptions(e.veiculo||'');
+  document.getElementById('edVtipo').innerHTML=vtipoOptions(e.vtipo||'');
   document.getElementById('edPag').innerHTML=edPagOptions(e.pag||PAG_DEFAULT);
   edTogglePag();
   // data no formato yyyy-mm-dd para o input date
@@ -859,6 +941,8 @@ function saveEdit(){
   e.type=document.getElementById('edType').value;
   e.catKey=document.getElementById('edCat').value;
   e.place=document.getElementById('edPlace').value.trim();
+  e.veiculo=document.getElementById('edVeic').value;
+  e.vtipo=e.veiculo?(document.getElementById('edVtipo').value||'outros'):'';
   e.pag=(e.type==='expense')?document.getElementById('edPag').value:(e.pag||'');
   const dv=document.getElementById('edDate').value; // yyyy-mm-dd
   if(dv){ const [y,m,d]=dv.split('-'); e.date=new Date(+y,+m-1,+d,12,0,0).toISOString(); }
@@ -929,6 +1013,9 @@ function setBudget(k){
 }
 
 function renderReportControls(){
+  const rv=document.getElementById('repVeic'); const curV=rv.value||'all';
+  rv.innerHTML='<option value="all">Todos veículos</option>'+veics().map(v=>`<option value="${v.key}">${v.ico} ${v.nome}</option>`).join('');
+  rv.value=curV;
   const rc=document.getElementById('repCat'); const curCat=rc.value||'all';
   rc.innerHTML='<option value="all">Todas categorias</option>'+
     Object.entries(CATS).map(([k,c])=>`<option value="${k}">${c.ico} ${c.label}</option>`).join('');
@@ -950,6 +1037,8 @@ function renderReport(){
   const month=document.getElementById('repMonth').value;
   let items=state.entries.filter(e=>e.type==='expense');
   if(cat!=='all') items=items.filter(e=>e.catKey===cat);
+  const veicSel=document.getElementById('repVeic').value;
+  if(veicSel&&veicSel!=='all') items=items.filter(e=>e.veiculo===veicSel);
   if(place!=='all') items=items.filter(e=>(e.place||'').trim()===place);
   if(month&&month!=='all') items=items.filter(e=>{ const d=new Date(e.date); return (d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'))===month; });
   items=items.sort((a,b)=>new Date(b.date)-new Date(a.date));
@@ -1023,7 +1112,7 @@ function switchTab(name){
   document.querySelectorAll('.tabbtn').forEach(b=>b.classList.remove('active'));
   document.getElementById('view-'+name).classList.add('active');
   document.querySelector(`.tabbtn[data-view="${name}"]`).classList.add('active');
-  if(name==='graficos') renderCharts();
+  if(name==='graficos'){ renderVeiculos(); renderCharts(); }
   if(name==='fluxo') renderFluxo();
   if(name==='meta') renderMeta();
 }
@@ -1036,6 +1125,7 @@ function loadLocal(){
   if(!cfg.meta) cfg.meta=META_DEFAULT;
   if(!cfg.cats) cfg.cats={};
   if(!cfg.invest) cfg.invest={...INVEST_DEFAULT};
+  if(!cfg.veiculos) cfg.veiculos=JSON.parse(JSON.stringify(VEIC_DEFAULT));
   rebuildCats();
 }
 // Lança as entradas fixas do mês atual, se ainda não foram lançadas
@@ -1079,7 +1169,7 @@ function fazerBackupLocal(forcar){
   try{
     // só faz backup se houver dados que valham a pena (evita salvar vazio por cima de bom)
     const naoFixas=state.entries.filter(e=>!(e.type==='income'&&e.catKey==='rendafixa'));
-    const atual={ entries:state.entries, budgets:cfg.budgets, rendaFixa:cfg.rendaFixa, meta:cfg.meta, cats:cfg.cats, invest:cfg.invest, quando:new Date().toISOString() };
+    const atual={ entries:state.entries, budgets:cfg.budgets, rendaFixa:cfg.rendaFixa, meta:cfg.meta, cats:cfg.cats, invest:cfg.invest, veiculos:cfg.veiculos, quando:new Date().toISOString() };
     // mantém o backup anterior se o novo estiver vazio e o antigo tinha coisas
     let anterior=null;
     try{ anterior=JSON.parse(localStorage.getItem(LS_BACKUP)||'null'); }catch(e){}
@@ -1110,7 +1200,7 @@ async function syncToBin(){
   setSync('sync','sincronizando…');
   try{ const res=await fetch(`https://api.jsonbin.io/v3/b/${cfg.bin}`,{method:'PUT',
       headers:{'Content-Type':'application/json','X-Master-Key':cfg.key},
-      body:JSON.stringify({entries:state.entries,budgets:cfg.budgets,rendaFixa:cfg.rendaFixa,meta:cfg.meta,cats:cfg.cats,invest:cfg.invest,resetAt:cfg.resetAt||null})});
+      body:JSON.stringify({entries:state.entries,budgets:cfg.budgets,rendaFixa:cfg.rendaFixa,meta:cfg.meta,cats:cfg.cats,invest:cfg.invest,veiculos:cfg.veiculos,resetAt:cfg.resetAt||null})});
     if(!res.ok) throw new Error(); setSync('on','na nuvem');
   }catch(e){ setSync('err','erro sync'); }
 }
@@ -1134,6 +1224,7 @@ async function loadFromBin(){
       if(data.record.meta) cfg.meta=data.record.meta;
       if(data.record.cats) cfg.cats=data.record.cats;
       if(data.record.invest) cfg.invest=data.record.invest;
+      if(data.record.veiculos) cfg.veiculos=data.record.veiculos;
       rebuildCats();
       nuvemCarregada=true;
 
