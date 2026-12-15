@@ -1385,7 +1385,9 @@ document.getElementById('cmd').focus();
 // Ao reabrir o app (voltar do fundo), relança entradas fixas cuja data chegou
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible'){
-    if(ensureRendaFixa()){ save(); renderAll(); }
+    // recarrega da nuvem ao voltar (pega lançamentos feitos em outro aparelho ou pelo Claude)
+    if(cfg.bin&&cfg.key){ loadFromBin().then(()=>{ if(ensureRendaFixa()) save(); renderAll(); }); }
+    else if(ensureRendaFixa()){ save(); renderAll(); }
   }
 });
 </script>
